@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Docflow</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f3ef;
+      --surface: #ffffff;
+      --border: #e0ddd8;
+      --text: #1a1916;
+      --muted: #9a9690;
+      --accent: #1a1916;
+      --dot: #d4cfc8;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 48px 24px;
+    }
+
+    header {
+      max-width: 680px;
+      margin: 0 auto 48px;
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+    header h1 {
+      font-family: 'DM Mono', monospace;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+    header span {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 300;
+    }
+
+    .container { max-width: 680px; margin: 0 auto; }
+
+    /* Upload zone */
+    .upload-zone {
+      border: 1.5px dashed var(--border);
+      border-radius: 12px;
+      padding: 36px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin-bottom: 24px;
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(26,25,22,0.02); }
+    .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .upload-icon { width: 36px; height: 36px; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; }
+    .upload-icon svg { opacity: 0.3; }
+    .upload-zone p { font-size: 14px; color: var(--muted); font-weight: 300; }
+    .upload-zone strong { color: var(--text); font-weight: 500; }
+
+    /* Controls bar */
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+
+    .search-wrap {
+      flex: 1;
+      position: relative;
+    }
+    .search-wrap svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      opacity: 0.35;
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 300;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px 8px 32px;
+      outline: none;
+      color: var(--text);
+      transition: border-color 0.15s;
+    }
+    .search-input::placeholder { color: var(--muted); }
+    .search-input:focus { border-color: var(--accent); }
+
+    .sort-group {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .sort-btn {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+      white-space: nowrap;
+    }
+    .sort-btn:hover { border-color: var(--accent); color: var(--text); }
+    .sort-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .sort-arrow { font-size: 10px; opacity: 0.8; }
+
+    /* Document list */
+    .doc-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .doc-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: start;
+      animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .doc-left { min-width: 0; }
+
+    .doc-name {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+    .doc-name mark {
+      background: #f0e68c;
+      color: var(--text);
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+
+    .doc-meta {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 300;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .doc-meta .dot { color: var(--dot); }
+
+    .status-wrap { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
+
+    select.status-select {
+      appearance: none;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 28px 4px 12px;
+      font-size: 12px;
+      font-family: 'DM Sans', sans-serif;
+      cursor: pointer;
+      outline: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%239a9690' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      transition: border-color 0.15s;
+    }
+    select.status-select:hover { border-color: var(--accent); }
+
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+    .doc-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+
+    .btn-download {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s;
+    }
+    .btn-download:hover { opacity: 0.8; }
+
+    .btn-remove {
+      background: none; border: none;
+      font-size: 11px; color: var(--muted);
+      cursor: pointer; padding: 2px;
+      font-family: 'DM Sans', sans-serif;
+      transition: color 0.15s;
+    }
+    .btn-remove:hover { color: #c0392b; }
+
+    .note-wrap { margin-top: 8px; }
+    .note-input {
+      width: 100%;
+      font-size: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 300;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 6px 8px;
+      resize: none;
+      outline: none;
+      transition: border-color 0.15s;
+      min-height: 30px;
+    }
+    .note-input::placeholder { color: var(--muted); }
+    .note-input:focus { border-color: var(--border); background: #fff; }
+
+    .empty {
+      text-align: center;
+      padding: 48px 0;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 300;
+    }
+
+    .footer {
+      margin-top: 24px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .clear-search {
+      background: none; border: none;
+      font-size: 11px; color: var(--muted);
+      cursor: pointer; font-family: 'DM Sans', sans-serif;
+      text-decoration: underline;
+      display: none;
+    }
+    .clear-search:hover { color: var(--text); }
+    .clear-search.visible { display: inline; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>docflow</h1>
+  <span>upload · track · download</span>
+</header>
+
+<div class="container">
+  <div class="upload-zone" id="dropZone">
+    <input type="file" id="fileInput" multiple />
+    <div class="upload-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <p><strong>Click to upload</strong> or drag & drop files here</p>
+  </div>
+
+  <div class="controls">
+    <div class="search-wrap">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input class="search-input" id="searchInput" type="text" placeholder="Search files…" autocomplete="off" />
+    </div>
+    <div class="sort-group">
+      <button class="sort-btn" id="sortName">name <span class="sort-arrow" id="arrowName"></span></button>
+      <button class="sort-btn" id="sortSize">size <span class="sort-arrow" id="arrowSize"></span></button>
+      <button class="sort-btn active" id="sortDate">date <span class="sort-arrow" id="arrowDate">↓</span></button>
+    </div>
+  </div>
+
+  <div class="doc-list" id="docList"></div>
+
+  <div class="footer">
+    <span id="footerCount"></span>
+    <button class="clear-search" id="clearSearch">clear search</button>
+  </div>
+</div>
+
+<script>
+  const STATUSES = [
+    { value: 'draft',    label: 'Draft',    color: '#c8b99a' },
+    { value: 'pending',  label: 'Pending',  color: '#d0c0a8' },
+    { value: 'review',   label: 'In Review',color: '#a8b8d0' },
+    { value: 'approved', label: 'Approved', color: '#a8c8b0' },
+    { value: 'rejected', label: 'Rejected', color: '#c8a8a8' },
+    { value: 'archived', label: 'Archived', color: '#b8b8b8' },
+  ];
+
+  let docs    = [];
+  let db;
+  let sortKey = 'date';
+  let sortDir = 'desc';
+  let query   = '';
+
+  // ── IndexedDB ────────────────────────────────────────────────────
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('docflow', 1);
+      req.onupgradeneeded = e => e.target.result.createObjectStore('docs', { keyPath: 'id' });
+      req.onsuccess = e => resolve(e.target.result);
+      req.onerror   = e => reject(e.target.error);
+    });
+  }
+  function dbGetAll() {
+    return new Promise((resolve, reject) => {
+      const req = db.transaction('docs', 'readonly').objectStore('docs').getAll();
+      req.onsuccess = e => resolve(e.target.result);
+      req.onerror   = e => reject(e.target.error);
+    });
+  }
+  function dbPut(doc) {
+    return new Promise((resolve, reject) => {
+      const req = db.transaction('docs', 'readwrite').objectStore('docs').put(doc);
+      req.onsuccess = () => resolve();
+      req.onerror   = e => reject(e.target.error);
+    });
+  }
+  function dbDelete(id) {
+    return new Promise((resolve, reject) => {
+      const req = db.transaction('docs', 'readwrite').objectStore('docs').delete(id);
+      req.onsuccess = () => resolve();
+      req.onerror   = e => reject(e.target.error);
+    });
+  }
+  // ─────────────────────────────────────────────────────────────────
+
+  function formatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+  function formatDate(ts) {
+    return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  function getStatus(val) { return STATUSES.find(s => s.value === val) || STATUSES[0]; }
+
+  function getVisible() {
+    let list = [...docs];
+    if (query) {
+      const q = query.toLowerCase();
+      list = list.filter(d => d.name.toLowerCase().includes(q));
+    }
+    list.sort((a, b) => {
+      let av, bv;
+      if (sortKey === 'name')      { av = a.name.toLowerCase(); bv = b.name.toLowerCase(); }
+      else if (sortKey === 'size') { av = a.size; bv = b.size; }
+      else                         { av = a.date; bv = b.date; }
+      if (av < bv) return sortDir === 'asc' ? -1 : 1;
+      if (av > bv) return sortDir === 'asc' ?  1 : -1;
+      return 0;
+    });
+    return list;
+  }
+
+  function highlight(text, q) {
+    if (!q) return text;
+    const idx = text.toLowerCase().indexOf(q.toLowerCase());
+    if (idx === -1) return text;
+    return (
+      text.slice(0, idx) +
+      '<mark>' + text.slice(idx, idx + q.length) + '</mark>' +
+      text.slice(idx + q.length)
+    );
+  }
+
+  function updateSortUI() {
+    ['Name', 'Size', 'Date'].forEach(k => {
+      const key   = k.toLowerCase();
+      const btn   = document.getElementById('sort' + k);
+      const arrow = document.getElementById('arrow' + k);
+      const active = sortKey === key;
+      btn.classList.toggle('active', active);
+      arrow.textContent = active ? (sortDir === 'asc' ? '↑' : '↓') : '';
+    });
+  }
+
+  function addFiles(files) {
+    for (const file of files) {
+      const reader = new FileReader();
+      reader.onload = async e => {
+        const doc = {
+          id: Date.now() + Math.random(),
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          date: Date.now(),
+          status: 'draft',
+          note: '',
+          data: e.target.result,
+        };
+        await dbPut(doc);
+        docs.unshift(doc);
+        render();
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  function downloadDoc(doc) {
+    const a = document.createElement('a');
+    a.href = doc.data;
+    a.download = doc.name;
+    a.click();
+  }
+
+  async function removeDoc(id) {
+    await dbDelete(id);
+    docs = docs.filter(d => d.id !== id);
+    render();
+  }
+
+  function render() {
+    const list     = document.getElementById('docList');
+    const counter  = document.getElementById('footerCount');
+    const clearBtn = document.getElementById('clearSearch');
+    const visible  = getVisible();
+
+    updateSortUI();
+    clearBtn.classList.toggle('visible', !!query);
+
+    if (docs.length === 0) {
+      counter.textContent = '';
+      list.innerHTML = `<div class="empty">No documents yet. Upload one above.</div>`;
+      return;
+    }
+
+    counter.textContent = query && visible.length !== docs.length
+      ? `${visible.length} of ${docs.length} document${docs.length !== 1 ? 's' : ''}`
+      : `${docs.length} document${docs.length !== 1 ? 's' : ''}`;
+
+    if (visible.length === 0) {
+      list.innerHTML = `<div class="empty">No results for "<strong>${query}</strong>".</div>`;
+      return;
+    }
+
+    list.innerHTML = visible.map(doc => {
+      const st   = getStatus(doc.status);
+      const opts = STATUSES.map(s =>
+        `<option value="${s.value}" ${s.value === doc.status ? 'selected' : ''}>${s.label}</option>`
+      ).join('');
+      return `
+        <div class="doc-card" data-id="${doc.id}">
+          <div class="doc-left">
+            <div class="doc-name" title="${doc.name}">${highlight(doc.name, query)}</div>
+            <div class="doc-meta">
+              <span>${formatSize(doc.size)}</span>
+              <span class="dot">·</span>
+              <span>${formatDate(doc.date)}</span>
+            </div>
+            <div class="status-wrap">
+              <span class="status-dot" style="background:${st.color}"></span>
+              <select class="status-select" data-id="${doc.id}" style="color:${st.color};border-color:${st.color}40;">
+                ${opts}
+              </select>
+            </div>
+            <div class="note-wrap">
+              <textarea class="note-input" data-id="${doc.id}" placeholder="Add a note…" rows="1">${doc.note}</textarea>
+            </div>
+          </div>
+          <div class="doc-right">
+            <button class="btn-download" data-id="${doc.id}">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Download
+            </button>
+            <button class="btn-remove" data-id="${doc.id}">remove</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    list.querySelectorAll('.status-select').forEach(sel => {
+      sel.addEventListener('change', async e => {
+        const doc = docs.find(d => d.id === +e.target.dataset.id);
+        if (doc) { doc.status = e.target.value; await dbPut(doc); render(); }
+      });
+    });
+
+    list.querySelectorAll('.note-input').forEach(ta => {
+      ta.style.height = 'auto';
+      ta.style.height = ta.scrollHeight + 'px';
+      ta.addEventListener('input', async e => {
+        const doc = docs.find(d => d.id === +e.target.dataset.id);
+        if (doc) { doc.note = e.target.value; await dbPut(doc); }
+        e.target.style.height = 'auto';
+        e.target.style.height = e.target.scrollHeight + 'px';
+      });
+    });
+
+    list.querySelectorAll('.btn-download').forEach(btn => {
+      btn.addEventListener('click', e => {
+        const doc = docs.find(d => d.id === +e.currentTarget.dataset.id);
+        if (doc) downloadDoc(doc);
+      });
+    });
+
+    list.querySelectorAll('.btn-remove').forEach(btn => {
+      btn.addEventListener('click', e => removeDoc(+e.currentTarget.dataset.id));
+    });
+  }
+
+  // ── Sort buttons ─────────────────────────────────────────────────
+  ['Name', 'Size', 'Date'].forEach(k => {
+    document.getElementById('sort' + k).addEventListener('click', () => {
+      const key = k.toLowerCase();
+      if (sortKey === key) {
+        sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortKey = key;
+        sortDir = key === 'name' ? 'asc' : 'desc';
+      }
+      render();
+    });
+  });
+
+  // ── Search ───────────────────────────────────────────────────────
+  document.getElementById('searchInput').addEventListener('input', e => {
+    query = e.target.value.trim();
+    render();
+  });
+  document.getElementById('clearSearch').addEventListener('click', () => {
+    query = '';
+    document.getElementById('searchInput').value = '';
+    render();
+  });
+
+  // ── File input ───────────────────────────────────────────────────
+  document.getElementById('fileInput').addEventListener('change', e => {
+    addFiles(e.target.files);
+    e.target.value = '';
+  });
+
+  // ── Drag & drop ──────────────────────────────────────────────────
+  const zone = document.getElementById('dropZone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag');
+    addFiles(e.dataTransfer.files);
+  });
+
+  // ── Boot ─────────────────────────────────────────────────────────
+  (async () => {
+    db   = await openDB();
+    docs = (await dbGetAll()).sort((a, b) => b.date - a.date);
+    render();
+  })();
+</script>
+</body>
+</html>
